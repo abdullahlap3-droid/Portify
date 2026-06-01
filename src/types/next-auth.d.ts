@@ -5,6 +5,7 @@ declare module "next-auth" {
     id?: string;
     username?: string;
     plan?: string;
+    role?: string;
   }
 
   interface Session {

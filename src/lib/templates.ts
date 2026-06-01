@@ -18,6 +18,9 @@ export type Template = {
   popular: boolean;
   verified: boolean;
   colors: string[];
+  previewImage?: string;
+  previewImages?: string[];
+  source?: "built-in" | "uploaded";
   tags: string[];
   features: { name: string; description: string }[];
   sections: { name: string; description: string; premium?: boolean }[];

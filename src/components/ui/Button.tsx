@@ -47,6 +47,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       leftIcon,
       rightIcon,
       children,
+      type = "button",
       ...props
     },
     ref
@@ -54,6 +55,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     return (
       <button
         ref={ref}
+        type={type}
         disabled={disabled || loading}
         className={cn(
           "relative inline-flex items-center justify-center gap-2 overflow-hidden border-[1.5px] font-semibold outline-none transition-all duration-200 ease-out",

@@ -3,6 +3,8 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, CheckCircle, ChevronLeft, ChevronRight, ExternalLink, Star, ThumbsUp, X } from "lucide-react";
+import Image from "next/image";
+import { useSession } from "next-auth/react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { TemplateArtwork, TemplateCard } from "@/components/TemplatePreview";
@@ -11,15 +13,20 @@ import { Template, templates } from "@/lib/templates";
 const tabs = ["Features", "Screenshots", "Sections included", "Changelog"];
 
 export function TemplatePreviewModal({ template, onClose }: { template: Template | null; onClose: () => void }) {
+  const { status } = useSession();
   const [image, setImage] = React.useState(0);
   const [tab, setTab] = React.useState("Features");
   const [showTitle, setShowTitle] = React.useState(false);
   const [authPrompt, setAuthPrompt] = React.useState(false);
+  const [reusePrompt, setReusePrompt] = React.useState(false);
+  const [previousInfo, setPreviousInfo] = React.useState<Record<string, unknown> | null>(null);
   const [helpful, setHelpful] = React.useState<Record<number, boolean>>({});
   const suggested = templates.filter((item) => item.slug !== template?.slug).slice(0, 6);
 
   React.useEffect(() => {
     if (!template) return;
+    setImage(0);
+    setTab("Features");
     const originalPath = window.location.pathname;
     if (!window.location.pathname.endsWith(template.slug)) window.history.pushState({ template: template.slug }, "", `/templates/${template.slug}`);
     const onPop = () => onClose();
@@ -37,8 +44,39 @@ export function TemplatePreviewModal({ template, onClose }: { template: Template
 
   if (!template) return null;
 
-  const screenshots = [0, 1, 2, 3, 4];
-  const useTemplate = () => setAuthPrompt(true);
+  const uploadedScreenshots: string[] = template.previewImages?.length ? template.previewImages : template.previewImage ? [template.previewImage] : [];
+  const screenshots: Array<string | number> = uploadedScreenshots.length ? uploadedScreenshots : [0, 1, 2, 3, 4];
+  const useTemplate = () => {
+    if (status === "authenticated") {
+      const saved = readPreviousInfo();
+      if (saved) {
+        setPreviousInfo(saved);
+        setReusePrompt(true);
+        return;
+      }
+      window.location.href = `/create?template=${template.slug}`;
+      return;
+    }
+    setAuthPrompt(true);
+  };
+
+  const usePreviousInfo = () => {
+    if (!previousInfo) return;
+    const payload = normalizePreviousInfo(previousInfo, template.slug);
+    window.localStorage.setItem("portify_form_data", JSON.stringify(payload));
+    window.localStorage.setItem("portify_create_final", JSON.stringify({ ...previousInfo, template: template.slug }));
+    window.location.href = "/generating";
+  };
+
+  const editPreviousInfo = () => {
+    if (previousInfo) window.localStorage.setItem("portify_create_draft", JSON.stringify({ ...previousInfo, template: template.slug }));
+    window.location.href = `/create?template=${template.slug}`;
+  };
+
+  const addNewInfo = () => {
+    window.localStorage.removeItem("portify_create_draft");
+    window.location.href = `/create?template=${template.slug}&new=1`;
+  };
 
   return (
     <AnimatePresence>
@@ -48,7 +86,7 @@ export function TemplatePreviewModal({ template, onClose }: { template: Template
             <X className="h-5 w-5" /> Close
           </button>
           <div className={`font-display text-base font-semibold transition-opacity ${showTitle ? "opacity-100" : "opacity-0"}`}>{template.name}</div>
-          <Button size="sm" onClick={useTemplate}>Use this template</Button>
+          <Button size="sm" loading={status === "loading"} onClick={useTemplate}>Use this template</Button>
         </div>
 
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="mx-auto grid max-w-6xl gap-12 px-6 pt-12 md:grid-cols-[55%_45%]">
@@ -83,7 +121,7 @@ export function TemplatePreviewModal({ template, onClose }: { template: Template
               ))}
             </div>
             <div className="mt-8 max-w-md">
-              <Button size="xl" pill className="w-full" onClick={useTemplate}>Use this template</Button>
+              <Button size="xl" pill className="w-full" loading={status === "loading"} onClick={useTemplate}>Use this template</Button>
               <a href={`/templates/${template.slug}/live`} target="_blank" className="mt-4 flex items-center justify-center gap-1 text-sm font-medium text-[var(--color-primary)] hover:underline">
                 Preview live <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -92,7 +130,7 @@ export function TemplatePreviewModal({ template, onClose }: { template: Template
 
           <section>
             <div className="group relative h-[320px] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)]">
-              <TemplateArtwork template={template} />
+              <TemplateShot template={template} shot={screenshots[image]} />
               <button disabled={image === 0} onClick={() => setImage((value) => Math.max(0, value - 1))} className="absolute left-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-white opacity-0 shadow-md transition group-hover:opacity-100 disabled:cursor-default disabled:opacity-40">
                 <ChevronLeft className="h-5 w-5" />
               </button>
@@ -102,9 +140,9 @@ export function TemplatePreviewModal({ template, onClose }: { template: Template
               <span className="absolute bottom-2 right-3 rounded-full bg-black/55 px-2 py-1 text-[11px] font-medium text-white">{image + 1} / {screenshots.length}</span>
             </div>
             <div className="mt-2.5 flex gap-2">
-              {screenshots.map((shot) => (
-                <button key={shot} onClick={() => setImage(shot)} className={`h-12 w-16 overflow-hidden rounded-md border-2 transition hover:scale-[1.03] ${image === shot ? "border-[var(--color-primary)]" : "border-transparent hover:border-[var(--color-border-strong)]"}`}>
-                  <TemplateArtwork template={template} compact />
+              {screenshots.map((shot, index) => (
+                <button key={String(shot)} onClick={() => setImage(index)} className={`h-12 w-16 overflow-hidden rounded-md border-2 transition hover:scale-[1.03] ${image === index ? "border-[var(--color-primary)]" : "border-transparent hover:border-[var(--color-border-strong)]"}`}>
+                  <TemplateShot template={template} shot={shot} compact />
                 </button>
               ))}
             </div>
@@ -119,7 +157,7 @@ export function TemplatePreviewModal({ template, onClose }: { template: Template
           </div>
           <div className="py-8">
             {tab === "Features" ? <div className="grid gap-x-8 md:grid-cols-2">{template.features.map((feature) => <FeatureItem key={feature.name} {...feature} />)}</div> : null}
-            {tab === "Screenshots" ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{screenshots.map((shot) => <div key={shot} className="h-64 overflow-hidden rounded-lg border border-[var(--color-border)] transition hover:scale-[1.02] hover:shadow-md"><TemplateArtwork template={template} /></div>)}</div> : null}
+            {tab === "Screenshots" ? <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{screenshots.map((shot) => <div key={String(shot)} className="h-64 overflow-hidden rounded-lg border border-[var(--color-border)] transition hover:scale-[1.02] hover:shadow-md"><TemplateShot template={template} shot={shot} /></div>)}</div> : null}
             {tab === "Sections included" ? <div>{template.sections.map((section) => <div key={section.name} className="flex items-center justify-between border-b border-[var(--color-border)] py-4"><div><b className="text-sm">{section.name}</b><p className="text-[13px] text-[var(--color-text-muted)]">{section.description}</p></div><span className={`rounded-full px-2 py-1 text-xs ${section.premium ? "bg-[var(--color-primary-light)] text-[var(--color-primary)]" : "bg-[var(--color-success-light)] text-[var(--color-success)]"}`}>{section.premium ? "Premium" : "Included"}</span></div>)}</div> : null}
             {tab === "Changelog" ? <div className="grid gap-3">{template.changelog.map((entry) => <p key={entry.version} className="text-sm text-[var(--color-text-secondary)]"><b>v{entry.version}</b> - {entry.date} - {entry.text}</p>)}</div> : null}
           </div>
@@ -167,7 +205,7 @@ export function TemplatePreviewModal({ template, onClose }: { template: Template
         <section className="bg-[linear-gradient(135deg,var(--color-primary-light)_0%,#f0f9ff_100%)] px-6 py-20 text-center">
           <h2 className="text-h2">Ready to use this template?</h2>
           <p className="mt-3 text-[var(--color-text-muted)]">Create your portfolio in minutes - free to start</p>
-          <Button size="xl" pill className="mt-7" onClick={useTemplate}>Use {template.name} <ArrowRight className="h-4 w-4" /></Button>
+          <Button size="xl" pill className="mt-7" loading={status === "loading"} onClick={useTemplate}>Use {template.name} <ArrowRight className="h-4 w-4" /></Button>
           <p className="mt-4 text-[13px] text-[var(--color-text-muted)]">No credit card required · Download HTML · Host anywhere</p>
         </section>
 
@@ -178,9 +216,59 @@ export function TemplatePreviewModal({ template, onClose }: { template: Template
             <Button variant="outline" onClick={() => setAuthPrompt(false)}>Keep browsing</Button>
           </div>
         </Modal>
+
+        <Modal open={reusePrompt} onClose={() => setReusePrompt(false)} title="Use saved portfolio info?" size="sm">
+          <p className="text-sm leading-6 text-[var(--color-text-secondary)]">You already added your portfolio information before. Use it with this template, edit it first, or start fresh.</p>
+          <div className="mt-6 grid gap-3">
+            <Button onClick={usePreviousInfo}>Use previous info</Button>
+            <Button variant="outline" onClick={editPreviousInfo}>Edit previous info</Button>
+            <Button variant="ghost" onClick={addNewInfo}>Add new info</Button>
+          </div>
+        </Modal>
       </motion.div>
     </AnimatePresence>
   );
+}
+
+function TemplateShot({ template, shot, compact }: { template: Template; shot: string | number; compact?: boolean }) {
+  if (typeof shot === "string") {
+    return <Image src={shot} alt={`${template.name} screenshot`} width={1200} height={800} unoptimized className="h-full w-full object-cover" />;
+  }
+  return <TemplateArtwork template={template} compact={compact} />;
+}
+
+function readPreviousInfo() {
+  for (const key of ["portify_create_final", "portify_form_data"]) {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      const data = JSON.parse(raw);
+      if (data && typeof data === "object" && (data.name || data.email || data.bio)) return data as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+function normalizePreviousInfo(info: Record<string, unknown>, templateSlug: string) {
+  const role = String(info.role || info.jobTitle || "");
+  const accent = String(info.accent || info.accentColor || "#6366f1");
+  const hire = Boolean(info.hire ?? info.availableForHire);
+  const badge = Boolean(info.badge ?? info.showBadge ?? true);
+  return {
+    ...info,
+    role,
+    jobTitle: role,
+    accent,
+    accentColor: accent,
+    hire,
+    availableForHire: hire,
+    badge,
+    showBadge: badge,
+    template: templateSlug,
+    templateId: templateSlug
+  };
 }
 
 function FeatureItem({ name, description }: { name: string; description: string }) {

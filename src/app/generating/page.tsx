@@ -77,7 +77,11 @@ export default function GeneratingPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ portfolioData: data, templateId: data.templateId })
         })
-          .then((response) => response.json())
+          .then(async (response) => {
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || !payload.html) throw new Error(payload.error || "Portfolio generation failed");
+            return payload;
+          })
           .then((payload) => {
             setHtml(payload.html);
             setPortfolioId(payload.portfolioId);
@@ -116,7 +120,13 @@ export default function GeneratingPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ portfolioData: data, templateId: data.templateId })
       });
-      output = (await response.json()).html;
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.html) {
+        setError(true);
+        setDownloading(false);
+        return;
+      }
+      output = payload.html;
       setHtml(output);
     }
     window.setTimeout(() => {

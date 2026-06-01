@@ -2,9 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AtSign, Eye, EyeOff, Lock, Mail, User } from "lucide-react";
+import { AtSign, Briefcase, Eye, EyeOff, Lock, Mail, MapPin, User } from "lucide-react";
+import { signIn } from "next-auth/react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { AuthLayout } from "@/components/auth/AuthLayout";
@@ -30,10 +30,12 @@ const schema = z
 type FormValues = z.infer<typeof schema>;
 
 export default function SignupPage() {
-  const router = useRouter();
   const [showPassword, setShowPassword] = React.useState(false);
+  const [callbackUrl, setCallbackUrl] = React.useState("/dashboard");
   const [usernameStatus, setUsernameStatus] = React.useState<"idle" | "checking" | "available" | "taken">("idle");
   const [nameTouched, setNameTouched] = React.useState(false);
+  const [starterOpen, setStarterOpen] = React.useState(true);
+  const [starter, setStarter] = React.useState({ role: "", location: "", bio: "" });
   const {
     register,
     handleSubmit,
@@ -53,6 +55,10 @@ export default function SignupPage() {
   const passwordReady = getPasswordScore(password) >= 3;
 
   React.useEffect(() => {
+    setCallbackUrl(new URLSearchParams(window.location.search).get("returnUrl") || "/dashboard");
+  }, []);
+
+  React.useEffect(() => {
     if (nameTouched || !name) return;
     setValue("username", slugifyUsername(name), { shouldValidate: true });
   }, [name, nameTouched, setValue]);
@@ -70,9 +76,34 @@ export default function SignupPage() {
   }, [username, errors.username]);
 
   async function onSubmit(values: FormValues) {
-    await new Promise((resolve) => window.setTimeout(resolve, 700));
+    window.localStorage.setItem("portify_pending_profile", JSON.stringify({
+      username: values.username,
+      displayName: values.displayName,
+      role: starter.role,
+      location: starter.location,
+      bio: starter.bio
+    }));
+    if (starter.role || starter.location || starter.bio) {
+      window.localStorage.setItem("portify_create_draft", JSON.stringify({
+        name: values.displayName,
+        role: starter.role,
+        location: starter.location,
+        bio: starter.bio,
+        tagline: "",
+        email: values.email,
+        whatsapp: "",
+        skills: [],
+        languages: [],
+        projects: [],
+        slug: slugifyUsername(values.displayName).replace(/\./g, "-"),
+        accent: "#6366f1",
+        template: "northstar",
+        hire: false,
+        badge: true
+      }));
+    }
     window.localStorage.setItem("portify_signup_email", values.email);
-    router.push("/auth/verify-email");
+    await signIn("resend", { email: values.email, callbackUrl });
   }
 
   return (
@@ -83,7 +114,7 @@ export default function SignupPage() {
       </AuthMotion>
       <AuthMotion delay={0.2}>
         <div className="mt-7">
-          <GoogleButton label="Continue with Google" />
+          <GoogleButton label="Continue with Google" callbackUrl={callbackUrl} />
         </div>
       </AuthMotion>
       <AuthMotion delay={0.28}>
@@ -134,6 +165,24 @@ export default function SignupPage() {
             <Input floating label="Confirm Password" type="password" leftIcon={<Lock className="h-4 w-4" />} error={errors.confirmPassword?.message} {...register("confirmPassword")} />
           </div>
         ) : null}
+        <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold">Portfolio starter info</h2>
+              <p className="text-xs text-[var(--color-text-muted)]">Add it now, or skip and fill it when choosing a template.</p>
+            </div>
+            <button type="button" onClick={() => setStarterOpen((value) => !value)} className="text-xs font-semibold text-[var(--color-primary)]">
+              {starterOpen ? "Skip for now" : "Add now"}
+            </button>
+          </div>
+          {starterOpen ? (
+            <div className="mt-4 grid gap-3">
+              <Input label="Job title" value={starter.role} onChange={(event) => setStarter((state) => ({ ...state, role: event.target.value }))} leftIcon={<Briefcase className="h-4 w-4" />} />
+              <Input label="Location" value={starter.location} onChange={(event) => setStarter((state) => ({ ...state, location: event.target.value }))} leftIcon={<MapPin className="h-4 w-4" />} />
+              <Input label="Short bio" value={starter.bio} onChange={(event) => setStarter((state) => ({ ...state, bio: event.target.value }))} leftIcon={<User className="h-4 w-4" />} />
+            </div>
+          ) : null}
+        </div>
         <label className="flex cursor-pointer items-start gap-3 text-sm text-[var(--color-text-secondary)]">
           <input type="checkbox" className="peer sr-only" {...register("terms")} />
           <span className="mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded border-[1.5px] border-[var(--color-border)] transition peer-checked:border-[var(--color-primary)] peer-checked:bg-[var(--color-primary)] peer-checked:[&>svg]:opacity-100">
@@ -146,7 +195,7 @@ export default function SignupPage() {
           </span>
         </label>
         <AuthMotion delay={0.42}>
-          <Button className="w-full" size="xl" loading={isSubmitting} disabled={!isValid || usernameStatus !== "available" || !terms}>
+          <Button type="submit" className="w-full" size="xl" loading={isSubmitting} disabled={!isValid || usernameStatus !== "available" || !terms}>
             {isSubmitting ? "Creating your account..." : "Create account"}
           </Button>
         </AuthMotion>

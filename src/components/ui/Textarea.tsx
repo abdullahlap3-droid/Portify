@@ -11,20 +11,26 @@ export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextArea
   maxLength?: number;
 }
 
-export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ className, label, error, floating = false, value, maxLength, ...props }, ref) => {
-  const hasValue = String(value ?? props.defaultValue ?? "").length > 0;
+export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(({ className, label, error, floating: _floating = false, value, maxLength, onBlur, onChange, ...props }, ref) => {
+  const [filled, setFilled] = React.useState(() => String(value ?? props.defaultValue ?? "").length > 0);
+  const hasValue = String(value ?? "").length > 0 || filled;
   const count = String(value ?? "").length;
   return (
     <div className="w-full">
-      {!floating && label ? <label className="mb-2 block text-label text-[var(--color-text-secondary)]">{label}</label> : null}
+      {label ? <label className="mb-2 block text-label text-[var(--color-text-secondary)]">{label}</label> : null}
       <div className="relative">
-        {floating && label ? (
-          <label className={cn("pointer-events-none absolute left-3 top-4 z-10 bg-white px-1 text-[15px] text-[var(--color-text-muted)] transition-all duration-200", hasValue && "-top-2 text-[11px] text-[var(--color-primary)]")}>{label}</label>
-        ) : null}
         <textarea
           ref={ref}
           value={value}
           maxLength={maxLength}
+          onBlur={(event) => {
+            setFilled(event.currentTarget.value.length > 0);
+            onBlur?.(event);
+          }}
+          onChange={(event) => {
+            setFilled(event.currentTarget.value.length > 0);
+            onChange?.(event);
+          }}
           className={cn(
             "min-h-[120px] w-full resize-y rounded-md border-[1.5px] border-[var(--color-border)] bg-white px-[14px] py-3 text-[15px] text-[var(--color-text-primary)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--color-text-subtle)] focus:border-[var(--color-primary)] focus:shadow-focus",
             error && "border-[var(--color-error)] bg-[var(--color-error-light)] shadow-[0_0_0_3px_rgba(239,68,68,0.15)]",

@@ -12,8 +12,8 @@ import { templates } from "@/lib/templates";
 
 const words = ["Your", "portfolio.", "Built", "in", "60", "seconds."];
 const steps = [
-  { number: "01", icon: FileText, title: "Fill the form", description: "Answer a few simple questions about yourself, your work, and your contact info. Takes about 3 minutes.", tag: "~3 minutes" },
-  { number: "02", icon: LayoutIcon, title: "Pick your style", description: "Browse professional templates. Preview any template full-screen before choosing.", tag: "8 templates" },
+  { number: "01", icon: LayoutIcon, title: "Choose a template", description: "Browse professional templates first. Preview any template full-screen before choosing.", tag: "8 templates" },
+  { number: "02", icon: FileText, title: "Add your info", description: "Use saved profile info, edit it, or add new details for this portfolio.", tag: "~3 minutes" },
   { number: "03", icon: Download, title: "Download & launch", description: "Get a single HTML file with everything embedded. Host it free in minutes.", tag: "Free hosting options" }
 ];
 
@@ -55,7 +55,7 @@ export default function HomePage() {
               Fill a simple form. Pick a template. Download your complete portfolio website - ready to host anywhere.
             </motion.p>
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 1.18, duration: 0.3 }} className="mt-8 flex flex-wrap justify-center gap-3">
-              <Button size="lg" pill rightIcon={<ArrowRight className="h-[18px] w-[18px] transition group-hover:translate-x-1" />} onClick={() => (window.location.href = "/auth/signup")} className="group">
+              <Button size="lg" pill rightIcon={<ArrowRight className="h-[18px] w-[18px] transition group-hover:translate-x-1" />} onClick={() => (window.location.href = "/templates")} className="group">
                 Build my portfolio
               </Button>
               <Button size="lg" pill variant="outline" onClick={() => document.getElementById("templates")?.scrollIntoView({ behavior: "smooth" })}>

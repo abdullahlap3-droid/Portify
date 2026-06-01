@@ -1,14 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { getProviders, signIn } from "next-auth/react";
 
-export function GoogleButton({ label }: { label: string }) {
+export function GoogleButton({ label, callbackUrl = "/dashboard" }: { label: string; callbackUrl?: string }) {
   const [loading, setLoading] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    getProviders().then((providers) => {
+      setEnabled(Boolean(providers?.google));
+    });
+  }, []);
+
+  if (!enabled) return null;
+
   return (
     <button
       onClick={() => {
         setLoading(true);
-        window.setTimeout(() => setLoading(false), 900);
+        signIn("google", { callbackUrl }).finally(() => setLoading(false));
       }}
       className="flex h-11 w-full items-center justify-center gap-3 rounded-md border-[1.5px] border-[var(--color-border)] bg-white text-sm font-medium text-[var(--color-text-primary)] transition-all duration-200 hover:-translate-y-px hover:border-[var(--color-border-strong)] hover:bg-[var(--color-bg-secondary)] hover:shadow-sm active:translate-y-0 active:scale-[0.99]"
     >

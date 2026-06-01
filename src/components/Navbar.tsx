@@ -5,24 +5,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, Menu, X } from "lucide-react";
+import { signOut, useSession } from "next-auth/react";
 import { Button } from "@/components/ui/Button";
 import { Logo } from "@/components/Logo";
 import { cn, initials } from "@/lib/utils";
 
 const links = [
   { label: "How it works", href: "/#how-it-works" },
-  { label: "Templates", href: "/#templates" },
-  { label: "Pricing", href: "/pricing" },
-  { label: "Examples", href: "/examples" },
-  { label: "Creators", href: "/creators" }
+  { label: "Templates", href: "/templates" },
+  { label: "Creators", href: "/become-creator" },
+  { label: "Dashboard", href: "/dashboard" }
 ];
 
 export function Navbar() {
   const pathname = usePathname();
+  const { data: session } = useSession();
   const [scrolled, setScrolled] = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [dropdownOpen, setDropdownOpen] = React.useState(false);
-  const user = null as null | { name: string; avatar?: string; unread?: boolean };
+  const user = session?.user ? { name: session.user.name || session.user.username || session.user.email || "User", avatar: session.user.image || undefined, unread: false } : null;
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -40,16 +41,15 @@ export function Navbar() {
 
   return (
     <>
-      <nav className={cn("sticky top-0 z-50 h-16 border-b border-black/[0.06] bg-white/85 backdrop-blur-2xl backdrop-saturate-[180%] transition-shadow", scrolled && "shadow-sm")}>
+      <nav className={cn("sticky top-0 z-50 h-[72px] border-b border-black/[0.08] bg-white/92 backdrop-blur-2xl backdrop-saturate-[180%] transition-shadow", scrolled && "shadow-md")}>
         <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-5 lg:px-8">
-          <Logo />
-          <div className="hidden items-center gap-7 md:flex">
+          <Logo className="rounded-lg px-2 py-2 hover:bg-[var(--color-bg-secondary)]" />
+          <div className="hidden items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-1 md:flex">
             {links.map((link) => {
-              const active = pathname === link.href;
+              const active = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href.replace("/#", "/")));
               return (
-                <Link key={link.href} href={link.href} className={cn("group relative text-sm font-medium text-[var(--color-text-secondary)] transition-colors duration-150 hover:text-[var(--color-text-primary)]", active && "text-[var(--color-primary)]")}>
+                <Link key={link.href} href={link.href} className={cn("rounded-full px-4 py-2 text-sm font-semibold text-[var(--color-text-secondary)] transition hover:bg-white hover:text-[var(--color-text-primary)]", active && "bg-white text-[var(--color-primary)] shadow-sm")}>
                   {link.label}
-                  <span className={cn("absolute -bottom-2 left-0 h-0.5 w-full origin-left scale-x-0 rounded-full bg-[var(--color-primary)] transition-transform duration-200 ease-out group-hover:scale-x-100", active && "scale-x-100")} />
                 </Link>
               );
             })}
@@ -68,13 +68,17 @@ export function Navbar() {
                   <AnimatePresence>
                     {dropdownOpen ? (
                       <motion.div initial={{ opacity: 0, scaleY: 0.95 }} animate={{ opacity: 1, scaleY: 1 }} exit={{ opacity: 0, scaleY: 0.95 }} className="absolute right-0 top-11 w-[220px] origin-top-right rounded-lg border border-[var(--color-border)] bg-white py-2 shadow-xl">
-                        {["My Portfolios", "My Templates", "Settings"].map((item) => (
-                          <Link key={item} href="#" className="block px-4 py-2.5 text-sm text-[var(--color-text-secondary)] transition hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text-primary)]">
+                        {[
+                          ["Dashboard", "/dashboard"],
+                          [session?.user?.role === "CREATOR" ? "Creator dashboard" : "Become a creator", session?.user?.role === "CREATOR" ? "/creator/dashboard" : "/become-creator"],
+                          ["Profile", "/profile"]
+                        ].map(([item, href]) => (
+                          <Link key={item} href={href} onClick={() => setDropdownOpen(false)} className="block px-4 py-2.5 text-sm text-[var(--color-text-secondary)] transition hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text-primary)]">
                             {item}
                           </Link>
                         ))}
                         <div className="my-1 border-t border-[var(--color-border)]" />
-                        <button className="w-full px-4 py-2.5 text-left text-sm text-[var(--color-text-secondary)] transition hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text-primary)]">Log out</button>
+                        <button onClick={() => signOut({ callbackUrl: "/" })} className="w-full px-4 py-2.5 text-left text-sm text-[var(--color-text-secondary)] transition hover:bg-[var(--color-bg-secondary)] hover:text-[var(--color-text-primary)]">Log out</button>
                       </motion.div>
                     ) : null}
                   </AnimatePresence>
@@ -117,12 +121,17 @@ export function Navbar() {
                 ))}
               </div>
               <div className="absolute bottom-8 left-6 right-6 grid gap-3">
-                <Button variant="outline" size="lg" onClick={() => (window.location.href = "/auth/login")}>
-                  Log in
-                </Button>
-                <Button size="lg" onClick={() => (window.location.href = "/auth/signup")}>
-                  Sign up free
-                </Button>
+                {user ? (
+                  <>
+                    <Button variant="outline" size="lg" onClick={() => (window.location.href = "/dashboard")}>My portfolios</Button>
+                    <Button size="lg" onClick={() => signOut({ callbackUrl: "/" })}>Log out</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant="outline" size="lg" onClick={() => (window.location.href = "/auth/login")}>Log in</Button>
+                    <Button size="lg" onClick={() => (window.location.href = "/auth/signup")}>Sign up free</Button>
+                  </>
+                )}
               </div>
             </motion.div>
           </>

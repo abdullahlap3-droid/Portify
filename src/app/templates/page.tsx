@@ -12,6 +12,7 @@ import { CheckboxRow, RadioRow, SelectBox } from "@/components/ui/FormBits";
 import { categories, Template, templates } from "@/lib/templates";
 
 export default function TemplatesPage() {
+  const [allTemplates, setAllTemplates] = React.useState<Template[]>(templates);
   const [category, setCategory] = React.useState<(typeof categories)[number]>("All");
   const [query, setQuery] = React.useState("");
   const [schemes, setSchemes] = React.useState<string[]>([]);
@@ -25,8 +26,19 @@ export default function TemplatesPage() {
   const [indicator, setIndicator] = React.useState({ left: 0, width: 0 });
 
   React.useEffect(() => {
-    const timer = window.setTimeout(() => setLoading(false), 500);
-    return () => window.clearTimeout(timer);
+    let alive = true;
+    fetch("/api/templates")
+      .then((response) => response.json())
+      .then((payload) => {
+        if (!alive) return;
+        setAllTemplates(payload.templates ?? templates);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, []);
 
   React.useEffect(() => {
@@ -35,7 +47,7 @@ export default function TemplatesPage() {
   }, [category]);
 
   const filtered = React.useMemo(() => {
-    let result = templates.filter((template) => {
+    let result = allTemplates.filter((template) => {
       const matchesCategory = category === "All" || template.category === category;
       const matchesQuery = [template.name, template.description, template.creator, template.tags.join(" ")].join(" ").toLowerCase().includes(query.toLowerCase());
       const matchesScheme = schemes.length === 0 || schemes.includes(template.colorScheme);
@@ -50,7 +62,7 @@ export default function TemplatesPage() {
       return Number(b.popular) - Number(a.popular) || b.uses - a.uses;
     });
     return result;
-  }, [category, query, schemes, price, rating, sort]);
+  }, [allTemplates, category, query, schemes, price, rating, sort]);
 
   const anyFilter = category !== "All" || query || schemes.length > 0 || price !== "All" || rating !== "Any rating";
   const pageItems = filtered.slice((page - 1) * 6, page * 6);
@@ -81,10 +93,7 @@ export default function TemplatesPage() {
                 <h1 className="text-h1">Browse Templates</h1>
                 <p className="mt-2 text-base text-[var(--color-text-muted)]">Professional portfolio templates built by our community</p>
               </div>
-              <Button leftIcon={<Upload className="h-4 w-4" />} onClick={() => {
-                sessionStorage.setItem("returnUrl", "/creator/upload");
-                window.location.href = "/auth/login?returnUrl=/creator/upload";
-              }}>Upload your template</Button>
+              <Button leftIcon={<Upload className="h-4 w-4" />} onClick={() => (window.location.href = "/creator/upload")}>Upload your template</Button>
             </div>
             <div className="scrollbar-none relative mt-8 flex overflow-x-auto">
               {categories.map((item) => (

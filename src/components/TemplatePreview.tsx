@@ -1,9 +1,23 @@
 "use client";
 
 import { ArrowRight, Star } from "lucide-react";
-import { templates } from "@/lib/templates";
+import Image from "next/image";
+import { Template } from "@/lib/templates";
 
-export function TemplateArtwork({ template, compact = false }: { template: (typeof templates)[number]; compact?: boolean }) {
+export function TemplateArtwork({ template, compact = false }: { template: Template; compact?: boolean }) {
+  if (template.previewImage) {
+    return (
+      <Image
+        src={template.previewImage}
+        alt={`${template.name} preview`}
+        width={1200}
+        height={800}
+        unoptimized
+        className="h-full w-full object-cover"
+      />
+    );
+  }
+
   return (
     <div className="h-full w-full bg-white" style={{ ["--accent" as string]: template.colors[1], ["--ink" as string]: template.colors[0], ["--wash" as string]: template.colors[2] }}>
       <div className="flex h-full flex-col">
@@ -39,7 +53,7 @@ export function TemplateArtwork({ template, compact = false }: { template: (type
   );
 }
 
-export function TemplateCard({ template, onPreview }: { template: (typeof templates)[number]; onPreview: () => void }) {
+export function TemplateCard({ template, onPreview }: { template: Template; onPreview: () => void }) {
   return (
     <button onClick={onPreview} className="group overflow-hidden rounded-xl border border-[var(--color-border)] bg-white text-left transition-all duration-300 hover:-translate-y-1 hover:border-[var(--color-primary-border)] hover:shadow-lg">
       <div className="relative h-[220px] overflow-hidden bg-[var(--color-bg-secondary)]">

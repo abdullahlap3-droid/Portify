@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { Textarea } from "@/components/ui/Textarea";
+import { generatePortfolioHtml } from "@/lib/templateEngine";
 import { templates } from "@/lib/templates";
 import { slugifyUsername } from "@/lib/utils";
 
@@ -43,6 +44,7 @@ export default function CreatePage() {
   const [previewMode, setPreviewMode] = React.useState<"desktop" | "mobile">("desktop");
   const [sheet, setSheet] = React.useState(false);
   const [errorModal, setErrorModal] = React.useState(false);
+  const [activeIssues, setActiveIssues] = React.useState<string[]>([]);
   const [proModal, setProModal] = React.useState(false);
   const [aiModal, setAiModal] = React.useState(false);
   const [generatedBio, setGeneratedBio] = React.useState("");
@@ -51,8 +53,18 @@ export default function CreatePage() {
   const selectedTemplate = templates.find((template) => template.slug === form.template) ?? templates[0];
 
   React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const templateSlug = params.get("template");
+    const startNew = params.get("new") === "1";
+    if (!templateSlug) {
+      window.location.replace("/templates");
+      return;
+    }
     const savedDraft = window.localStorage.getItem("portify_create_draft");
-    if (savedDraft) setForm(JSON.parse(savedDraft));
+    if (savedDraft && !startNew) setForm(JSON.parse(savedDraft));
+    if (templateSlug) {
+      setForm((state) => ({ ...state, template: templateSlug }));
+    }
   }, []);
 
   React.useEffect(() => {
@@ -66,12 +78,21 @@ export default function CreatePage() {
     window.setTimeout(() => setSaved(false), 1500);
   };
   const next = () => {
+    const stepIssues = validateStep(form, step);
+    if (stepIssues.length) {
+      setActiveIssues(stepIssues);
+      setErrorModal(true);
+      return;
+    }
     if (step < 7) {
       setDirection(1);
       setStep((value) => value + 1);
     } else {
       const issues = validateAll(form);
-      if (issues.length) setErrorModal(true);
+      if (issues.length) {
+        setActiveIssues(issues);
+        setErrorModal(true);
+      }
       else {
         const payload = {
           ...form,
@@ -122,8 +143,8 @@ export default function CreatePage() {
                 {step === 2 ? <Bio form={form} update={update} onAI={() => setAiModal(true)} /> : null}
                 {step === 3 ? <Skills form={form} update={update} skillInput={skillInput} setSkillInput={setSkillInput} langInput={langInput} setLangInput={setLangInput} /> : null}
                 {step === 4 ? <Projects form={form} update={update} /> : null}
-                {step === 5 ? <Repeater title="Your work history" button="Add experience" /> : null}
-                {step === 6 ? <Repeater title="Your educational background" button="Add education or certification" /> : null}
+                {step === 5 ? <Repeater title="Your work history" button="Add experience" onSkip={next} /> : null}
+                {step === 6 ? <Repeater title="Your educational background" button="Add education or certification" onSkip={next} /> : null}
                 {step === 7 ? <Style form={form} update={update} selectedTemplate={selectedTemplate} onPro={() => setProModal(true)} /> : null}
               </motion.div>
             </AnimatePresence>
@@ -137,7 +158,7 @@ export default function CreatePage() {
         <button onClick={() => setSheet(true)} className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-[var(--color-border)] bg-white px-5 py-2.5 text-sm font-semibold shadow-xl md:hidden"><Eye className="h-4 w-4 text-[var(--color-primary)]" /> Preview</button>
       </main>
       <AnimatePresence>{sheet ? <motion.div className="fixed inset-0 z-[200] bg-black/40 md:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setSheet(false)}><motion.div onClick={(e) => e.stopPropagation()} className="absolute bottom-0 left-0 right-0 h-[90vh] overflow-y-auto rounded-t-2xl bg-white" initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}><div className="mx-auto my-3 h-1.5 w-10 rounded-full bg-[var(--color-border-strong)]" /><div className="flex items-center justify-between px-5 pb-3"><b>Preview</b><button onClick={() => setSheet(false)}><X /></button></div><PreviewFrame form={form} mobile /></motion.div></motion.div> : null}</AnimatePresence>
-      <Modal open={errorModal} onClose={() => setErrorModal(false)} title="Almost there! Fix these to continue"><div className="grid gap-2">{validateAll(form).map((issue) => <button key={issue} onClick={() => setErrorModal(false)} className="rounded-md p-3 text-left text-sm hover:bg-[var(--color-bg-secondary)]">{issue} →</button>)}</div></Modal>
+      <Modal open={errorModal} onClose={() => setErrorModal(false)} title="Almost there! Fix these to continue"><div className="grid gap-2">{(activeIssues.length ? activeIssues : validateAll(form)).map((issue) => <button key={issue} onClick={() => setErrorModal(false)} className="rounded-md p-3 text-left text-sm hover:bg-[var(--color-bg-secondary)]">{issue} - fix this step</button>)}</div></Modal>
       <Modal open={proModal} onClose={() => setProModal(false)} title="Remove the Portify badge" size="sm"><p className="text-sm text-[var(--color-text-secondary)]">This feature is part of the Pro plan. PKR 1,200 one time payment.</p><Input className="mt-4" placeholder="Email for waitlist" /><div className="mt-4 flex gap-3"><Button>Join waitlist</Button><Button variant="outline" onClick={() => setProModal(false)}>Keep badge</Button></div></Modal>
       <Modal open={aiModal} onClose={() => setAiModal(false)} title="Write my bio with AI"><Textarea placeholder="e.g. React developer, 3 years experience, freelancer..." /><Button className="mt-4 w-full" onClick={() => setGeneratedBio("I am a detail-oriented professional who builds clean, practical digital experiences with a focus on clarity, usability, and measurable outcomes.")}>Generate bio</Button>{generatedBio ? <div className="mt-4 rounded-md bg-[var(--color-bg-secondary)] p-4 text-sm leading-6">{generatedBio}</div> : null}{generatedBio ? <Button size="sm" className="mt-3" onClick={() => { update("bio", generatedBio); setAiModal(false); }}>Use this bio</Button> : null}</Modal>
     </>
@@ -172,8 +193,8 @@ function Projects({ form, update }: { form: FormState; update: <K extends keyof 
   return <div>{form.projects.length === 0 ? <div className="rounded-xl border-[1.5px] border-dashed border-[var(--color-primary-border)] bg-[linear-gradient(135deg,var(--color-primary-light),#f0f9ff)] p-10 text-center"><h2 className="text-h3">Add your first project</h2><p className="mt-2 text-[var(--color-text-muted)]">Projects are the #1 thing clients look at.</p><Button className="mt-5" onClick={addProject}>Add a project</Button></div> : null}<div className="grid gap-4">{form.projects.map((project, index) => <div key={index} className="overflow-hidden rounded-xl border border-[var(--color-border)]"><div className="flex h-13 items-center justify-between bg-[var(--color-bg-secondary)] px-4 py-3"><b>{project.title || `Project ${index + 1}`}</b><button onClick={() => update("projects", form.projects.filter((_, i) => i !== index))}><Trash2 className="h-4 w-4 text-[var(--color-error)]" /></button></div><div className="grid gap-4 p-5"><Input floating label="Project Title" value={project.title} onChange={(e) => update("projects", form.projects.map((p, i) => i === index ? { ...p, title: e.target.value } : p))} /><Textarea floating label="Short Description" value={project.description} onChange={(e) => update("projects", form.projects.map((p, i) => i === index ? { ...p, description: e.target.value } : p))} maxLength={300} /><Input floating label="Live URL" leftIcon={<Globe className="h-4 w-4" />} /></div></div>)}</div><Button variant="outline" className="mt-5 w-full border-dashed" onClick={addProject}><Plus className="h-4 w-4" /> Add another project</Button></div>;
 }
 
-function Repeater({ title, button }: { title: string; button: string }) {
-  return <div><Button variant="ghost" className="float-right">Skip this step →</Button><div className="clear-both rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-10 text-center"><h2 className="font-display text-xl font-bold">{title}</h2><p className="mt-2 text-sm text-[var(--color-text-muted)]">Use add cards here for full entries, collapse, delete, and reorder behavior.</p><Button variant="outline" className="mt-5"><Plus className="h-4 w-4" /> {button}</Button></div></div>;
+function Repeater({ title, button, onSkip }: { title: string; button: string; onSkip: () => void }) {
+  return <div><Button type="button" variant="ghost" className="float-right" onClick={onSkip}>Skip this step</Button><div className="clear-both rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg-secondary)] p-10 text-center"><h2 className="font-display text-xl font-bold">{title}</h2><p className="mt-2 text-sm text-[var(--color-text-muted)]">Optional details can be added later from your profile.</p><Button type="button" variant="outline" className="mt-5"><Plus className="h-4 w-4" /> {button}</Button></div></div>;
 }
 
 function Style({ form, update, selectedTemplate, onPro }: { form: FormState; update: <K extends keyof FormState>(key: K, value: FormState[K]) => void; selectedTemplate: typeof templates[number]; onPro: () => void }) {
@@ -189,8 +210,34 @@ function Toggle({ label, sub, checked, onChange }: { label: string; sub: string;
 }
 
 function PreviewFrame({ form, mobile }: { form: FormState; mobile?: boolean }) {
-  const template = templates.find((item) => item.slug === form.template) ?? templates[0];
-  return <div className="flex flex-1 justify-center overflow-hidden bg-[#e5e7eb] p-5"><div className={`${mobile ? "h-[812px] w-[375px] rounded-[28px]" : "w-full"} origin-top overflow-hidden bg-white shadow-xl`} style={{ transform: `scale(${mobile ? 0.48 : 0.52})`, minHeight: mobile ? 812 : 1200 }}><div className="h-64"><TemplateArtwork template={template} /></div><div className="p-10"><h1 className="font-display text-5xl font-bold" style={{ color: form.accent }}>{form.name || "[Your Name]"}</h1><p className="mt-3 text-xl text-[var(--color-text-secondary)]">{form.role || "Your job title"}</p>{form.tagline ? <p className="mt-4 text-[var(--color-text-muted)]">{form.tagline}</p> : null}{form.hire ? <span className="mt-5 inline-flex rounded-full bg-[var(--color-success-light)] px-3 py-1 text-sm text-[var(--color-success)]">Available for hire</span> : null}{form.bio ? <section className="mt-10"><h2 className="font-display text-2xl font-bold">About</h2><p className="mt-3 leading-7">{form.bio}</p></section> : <div className="skeleton mt-10 h-24 rounded-xl" />}{form.skills.length ? <section className="mt-10"><h2 className="font-display text-2xl font-bold">Skills</h2><div className="mt-3 flex flex-wrap gap-2">{form.skills.map((skill) => <span key={skill} className="rounded-full bg-[var(--color-primary-light)] px-3 py-1 text-sm text-[var(--color-primary)]">{skill}</span>)}</div></section> : null}{form.projects.length ? <section className="mt-10"><h2 className="font-display text-2xl font-bold">Projects</h2><div className="mt-4 grid gap-4">{form.projects.map((project, i) => project.title || project.description ? <div key={i} className="rounded-xl border p-5"><b>{project.title || "Untitled project"}</b><p className="mt-2 text-sm text-[var(--color-text-muted)]">{project.description}</p></div> : null)}</div></section> : null}{form.badge ? <p className="mt-12 text-xs text-[var(--color-text-muted)]">Built with Portify</p> : null}</div></div></div>;
+  const html = React.useMemo(() => generatePortfolioHtml({
+    ...form,
+    jobTitle: form.role,
+    availableForHire: form.hire,
+    showBadge: form.badge,
+    accentColor: form.accent,
+    templateId: form.template
+  }), [form]);
+
+  return (
+    <div className="flex flex-1 justify-center overflow-hidden bg-[#e5e7eb] p-5">
+      <iframe
+        title="Live portfolio preview"
+        srcDoc={html}
+        className={`${mobile ? "h-[812px] w-[375px] rounded-[28px]" : "h-[1200px] w-[1440px]"} origin-top border-0 bg-white shadow-xl`}
+        style={{ transform: `scale(${mobile ? 0.48 : 0.5})` }}
+      />
+    </div>
+  );
+}
+
+function validateStep(form: FormState, step: number) {
+  if (step === 0) return [!form.name && "Step 1 - Full Name is required", !form.role && "Step 1 - Job Title is required", !form.location && "Step 1 - Location is required"].filter(Boolean) as string[];
+  if (step === 1) return [!form.email.includes("@") && "Step 2 - Email must be valid", !form.whatsapp && "Step 2 - WhatsApp number is required"].filter(Boolean) as string[];
+  if (step === 2) return [form.bio.length < 50 && "Step 3 - Bio must be at least 50 characters"].filter(Boolean) as string[];
+  if (step === 4) return [!form.projects.some((project) => project.title && project.description) && "Step 5 - Add at least one project title and description"].filter(Boolean) as string[];
+  if (step === 7) return [!form.slug && "Step 8 - Choose your portfolio URL"].filter(Boolean) as string[];
+  return [];
 }
 
 function validateAll(form: FormState) {

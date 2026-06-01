@@ -15,32 +15,21 @@ export interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElem
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, label, error, success, leftIcon, rightIcon, floating = false, value, maxLength, onFocus, onBlur, ...props }, ref) => {
+  ({ className, label, error, success, leftIcon, rightIcon, floating: _floating = false, value, maxLength, onFocus, onBlur, onChange, ...props }, ref) => {
     const [focused, setFocused] = React.useState(false);
-    const hasValue = String(value ?? props.defaultValue ?? "").length > 0;
+    const [filled, setFilled] = React.useState(() => String(value ?? props.defaultValue ?? "").length > 0);
+    const hasValue = String(value ?? "").length > 0 || filled;
     const count = String(value ?? "").length;
     const counterTone = maxLength && count >= maxLength ? "text-[var(--color-error)]" : maxLength && count > maxLength * 0.8 ? "text-[var(--color-warning)]" : "text-[var(--color-text-subtle)]";
 
     return (
       <div className="w-full">
-        {!floating && label ? <label className="mb-2 block text-label text-[var(--color-text-secondary)]">{label}</label> : null}
+        {label ? <label className="mb-2 block text-label text-[var(--color-text-secondary)]">{label}</label> : null}
         <div className="relative">
           {leftIcon ? (
             <span className={cn("pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] transition-colors", focused && "text-[var(--color-primary)]")}>
               {leftIcon}
             </span>
-          ) : null}
-          {floating && label ? (
-            <label
-              className={cn(
-                "pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 bg-white px-1 text-[15px] text-[var(--color-text-muted)] transition-all duration-200",
-                leftIcon && "left-10",
-                (focused || hasValue) && "-top-0.5 text-[11px]",
-                focused && "text-[var(--color-primary)]"
-              )}
-            >
-              {label}
-            </label>
           ) : null}
           <input
             ref={ref}
@@ -52,10 +41,16 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             }}
             onBlur={(event) => {
               setFocused(false);
+              setFilled(event.currentTarget.value.length > 0);
               onBlur?.(event);
             }}
+            onChange={(event) => {
+              setFilled(event.currentTarget.value.length > 0);
+              onChange?.(event);
+            }}
             className={cn(
-              "h-11 w-full rounded-md border-[1.5px] border-[var(--color-border)] bg-white px-[14px] text-[15px] text-[var(--color-text-primary)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--color-text-subtle)]",
+              "w-full rounded-md border-[1.5px] border-[var(--color-border)] bg-white px-[14px] text-[15px] text-[var(--color-text-primary)] outline-none transition-[border-color,box-shadow,background-color] duration-150 placeholder:text-[var(--color-text-subtle)]",
+              "h-11",
               "focus:border-[var(--color-primary)] focus:shadow-focus",
               hasValue && "border-[var(--color-border-strong)]",
               leftIcon && "pl-10",

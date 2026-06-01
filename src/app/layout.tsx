@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/react";
 import "@/app/globals.css";
 import { BrowserWarning } from "@/components/BrowserWarning";
+import { Footer } from "@/components/Footer";
+import { Providers } from "@/components/Providers";
 import { ToastContainer } from "@/components/ui/Toast";
 
 export const metadata: Metadata = {
@@ -31,10 +33,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        {children}
-        <BrowserWarning />
-        <ToastContainer />
-        <Analytics />
+        <Providers>
+          {children}
+          <Footer />
+          <BrowserWarning />
+          <ToastContainer />
+          <Analytics />
+        </Providers>
       </body>
     </html>
   );
